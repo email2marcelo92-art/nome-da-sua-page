@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Comunicação Glassmorphism</title>
+    <!-- Carrega o Tailwind CSS CDN --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carrega Lucide Icons para os ícones do menu --><script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Define a fonte Inter como padrão */
+        :root {
+            font-family: 'Inter', sans-serif;
+            /* Variáveis reutilizadas do painel anterior (ajustadas ao novo tema) */
+            --glass-bg: rgba(255, 255, 255, 0.6);
+            --card-bg: rgba(255, 255, 255, 0.4);
+            --accent: #7b68ee; /* Roxo principal do menu ativo */
+            --danger: #ef4444; /* Vermelho para tarefas/alertas */
+            --warning-light: #fbe695; /* Amarelo/Laranja CLARO */
+            --warning-dark: #f8c95e; /* Amarelo/Laranja MAIS ESCURO */
+            --muted: #6b7280;
+        }
+
+        /* Estilo para o background principal (usando a cor #f3edf7 e um gradiente suave) */
+        body {
+            margin: 0;
+            background: linear-gradient(135deg, #f3edf7 0%, #e0d6eb 50%, #f3edf7 100%);
+            min-height: 10vh;
+        }
+
+        /* Classe personalizada para o efeito Glassmorphism do Painel Principal */
+        .glass-panel {
+            background-color: var(--glass-bg); /* Fundo branco semi-transparente */
+            backdrop-filter: blur(25px); /* Desfoque mais intenso */
+            -webkit-backdrop-filter: blur(25px);
+        }
+
+        /* Classe para itens dentro do painel que também usam glassmorphism */
+        .glass-card {
+            background-color: var(--card-bg); /* Fundo um pouco menos opaco */
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.05);
+            border-radius: 1.5rem;
+            transition: transform 0.2s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        }
+        
+        /* Estilos para o link do menu */
+        .menu-link {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem; 
+            color: #4a4a4a;
+            transition: all 0.2s ease-in-out;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .menu-link:hover {
+            background-color: rgba(0, 0, 0, 0.08);
+            color: #4c4c4c;
+            transform: none; /* Mantém o hover do link mais sutil na sidebar */
+        }
+        
+        /* Estilo customizado para o link ativo (Roxo) */
+        .menu-link-active {
+            background-color: var(--accent); /* Roxo vibrante para o ativo */
+            color: white; 
+            box-shadow: 0 4px 15px rgba(123, 104, 238, 0.4);
+        }
+
+        .menu-link .lucide {
+            color: #6b7280; 
+            margin-right: 0.75rem;
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+        .menu-link-active .lucide {
+            color: white;
+        }
+        
+        /* Oculta scrollbar mas permite rolar */
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Estilo para a tarefa concluída (risca o texto) */
+        .task-completed {
+            text-decoration: line-through;
+            color: var(--muted);
+        }
+        
+        /* Estilo para o ponto de anotação no calendário */
+        .note-dot { background-color: var(--danger); }
+        .has-note { position: relative; }
+        .has-note .note-dot { 
+            position: absolute; 
+            bottom: 4px; 
+            right: 4px; 
+            width: 6px; 
+            height: 6px; 
+            border-radius: 9999px;
+            border: 2px solid var(--card-bg); /* Borda branca do glass card */
+        }
+
+        /* Estilos do Modal */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(5px);
+            z-index: 50;
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Tooltip do Calendário (Discreto) */
+        #calendar-tooltip {
+            position: fixed;
+            z-index: 60;
+            padding: 0.5rem 0.75rem;
+            max-width: 250px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #333;
+            /* Usa o glass-card para o fundo discreto */
+            background-color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            pointer-events: none; /* Não interfere nos cliques */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+    </style>
+</head>
+<body onload="loadProfileImage(); renderCalendar();">
+
+    <!-- Painel Principal que Contém o Menu e o Conteúdo (Tela cheia) -->
+    <div class="glass-panel w-full h-screen flex overflow-hidden">
+
+        <!-- Sidebar do Menu -->
+        <div class="w-64 p-6 flex flex-col justify-between border-r border-gray-200 min-w-64">
+            <!-- Logo/Título Principal -->
+            <div class="flex items-center mb-10 justify-center">
+                <span class="text-2xl font-bold text-gray-900">Lnk</span>
+            </div>
+
+            <!-- Lista de Itens do Menu -->
+            <nav id="sidebar-nav" class="flex-grow space-y-3 pr-2 hide-scrollbar overflow-y-auto">
+                <!-- ATUALIZADO: Adicionado 'data-menu-page' para identificar as páginas e abrir o modal -->
+                <a href="#" class="menu-link menu-link-active" data-menu-page="Home"><i data-lucide="home"></i><span>Home</span></a>
+                <a href="#" class="menu-link" data-menu-page="Painel do Cardápio"><i data-lucide="layout-dashboard"></i><span>Painel do Cardápio</span></a>
+                <a href="#" class="menu-link" data-menu-page="Marketing"><i data-lucide="megaphone"></i><span>Marketing</span></a>
+                <a href="#" class="menu-link" data-menu-page="Financeiro"><i data-lucide="piggy-bank"></i><span>Financeiro</span></a>
+                <a href="#" class="menu-link" data-menu-page="Cronograma"><i data-lucide="calendar-check"></i><span>Cronograma</span></a>
+                <a href="#" class="menu-link" data-menu-page="Treinamento"><i data-lucide="book-open-text"></i><span>Treinamento</span></a>
+                <a href="#" class="menu-link" data-menu-page="Mídia Social"><i data-lucide="share-2"></i><span>Mídia Social</span></a>
+                <a href="#" class="menu-link" data-menu-page="Equipe"><i data-lucide="users"></i><span>Equipe</span></a>
+                <a href="#" class="menu-link" data-menu-page="Ficha Técnica"><i data-lucide="file-text"></i><span>Ficha Técnica</span></a>
+                <a href="#" class="menu-link" data-menu-page="Fornecedor"><i data-lucide="package-open"></i><span>Fornecedor</span></a>
+            </nav>
+
+            <!-- Logout/Configurações na parte inferior -->
+            <div class="mt-8 pt-4 border-t border-gray-200">
+                <a href="#" class="menu-link" data-menu-page="Configurações"><i data-lucide="settings"></i><span>Configurações</span></a>
+                <a href="#" class="menu-link" data-menu-page="Sair"><i data-lucide="log-out"></i><span>Sair</span></a>
+            </div>
+        </div>
+        
+        <!-- Conteúdo Principal do Painel -->
+        <main class="flex-grow p-8 overflow-y-auto hide-scrollbar">
+            <!-- Barra Superior de Pesquisa e Ícones (Adaptada ao Glassmorphism) -->
+            <header class="flex items-center justify-between mb-8">
+                <div class="relative flex-grow max-w-sm">
+                    <input type="text" placeholder="Pesquisar..." class="pl-10 pr-4 py-2 w-full rounded-full glass-card border-none focus:ring-2 focus:ring-indigo-300 outline-none text-gray-800 placeholder-gray-500">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 w-5 h-5"></i>
+                </div>
+                
+                <div class="flex items-center space-x-4 ml-auto">
+                    <button class="glass-card p-2 rounded-full hover:bg-gray-100/50 transition"><i data-lucide="bell" class="w-5 h-5 text-gray-600"></i></button>
+                    <button class="glass-card p-2 rounded-full hover:bg-gray-100/50 transition"><i data-lucide="message-square" class="w-5 h-5 text-gray-600"></i></button>
+                    <!-- Imagem do Perfil no Header -->
+                    <img id="profile-pic" src="https://placehold.co/40x40/7b68ee/ffffff?text=U" alt="Avatar" 
+                        class="rounded-full w-10 h-10 border-2 border-[var(--accent)] object-cover cursor-pointer transition ring-1 ring-white hover:ring-indigo-300" onclick="toggleProfileMenu()">
+                    
+                    <!-- Menu Dropdown de Perfil -->
+                    <div id="profile-menu" class="absolute right-8 top-16 mt-3 w-48 bg-white rounded-xl shadow-2xl py-2 z-30 ring-1 ring-gray-100 transform origin-top-right transition duration-300 hidden">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center">
+                            <i data-lucide="user" class="w-4 h-4 mr-2 text-[var(--accent)]"></i> Meu Perfil
+                        </a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center" id="upload-image-link">
+                            <i data-lucide="upload" class="w-4 h-4 mr-2 text-gray-500"></i> Upload de Imagem
+                        </a>
+                        <div class="border-t border-gray-100 my-1"></div>
+                        <a href="#" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center">
+                            <i data-lucide="log-out" class="w-4 h-4 mr-2"></i> Sair
+                        </a>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Título da Página -->
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-8">Painel de Comunicação</h1>
+
+            <!-- GRID PRINCIPAL (2 COLUNAS: Conteúdo Grande + Auxiliar Menor) -->
+            <div id="content-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- COLUNA 1 (2/3 da Largura no Desktop) -->
+                <div class="lg:col-span-2 flex flex-col space-y-6">
+                    
+                    <!-- Card: Perfil Rápido (Top Esquerdo) -->
+                    <div id="admin-profile-card" class="glass-card p-6 flex items-center bg-white rounded-2xl shadow-xl">
+                        <img id="admin-card-pic" src="https://placehold.co/80x80/7b68ee/ffffff?text=MP" alt="Foto de Marcelo Prado"
+                            class="w-20 h-20 rounded-full object-cover mr-6 border-4 border-white shadow-md">
+
+                        <div class="flex-1">
+                            <p class="text-xl font-bold text-gray-900 mb-1 leading-none">Olá, Marcelo Prado!</p>
+                            <p class="text-sm text-gray-600 mb-3">Administrador Principal | Sushi Art</p>
+                            <a href="#" class="inline-block px-4 py-2 text-sm font-semibold text-[var(--accent)] border-2 border-[var(--accent)] rounded-lg hover:bg-[var(--accent)] hover:text-white transition duration-200">
+                                Gerenciar Conta
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Card: Minhas Tarefas Pendentes -->
+                    <div id="tasks-card" class="glass-card p-6">
+                        <div class="flex items-center mb-4 border-b pb-3 border-gray-200">
+                            <i data-lucide="check-square" class="w-5 h-5 mr-3 text-[var(--danger)]"></i>
+                            <h2 class="text-lg font-semibold text-gray-800">Minhas Tarefas Pendentes</h2>
+                        </div>
+
+                        <ul id="tasks-list" class="space-y-2 mb-4 text-gray-700">
+                            <!-- Tarefa 1 (Completa) -->
+                            <li class="flex items-center group transition duration-150 p-2 -mx-2 rounded-lg hover:bg-red-50/20">
+                                <input type="checkbox" id="task-1" class="w-5 h-5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 mr-3 cursor-pointer" onchange="toggleTaskCompletion(this)" checked>
+                                <label for="task-1" class="flex-1 font-medium task-completed cursor-pointer">Revisar o Cardápio de Verão</label>
+                                <i data-lucide="trash-2" class="w-4 h-4 text-gray-300 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition duration-150" onclick="removeTask(this)"></i>
+                            </li>
+                            <!-- Tarefa 2 (Pendente) -->
+                            <li class="flex items-center group transition duration-150 p-2 -mx-2 rounded-lg hover:bg-red-50/20">
+                                <input type="checkbox" id="task-2" class="w-5 h-5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 mr-3 cursor-pointer" onchange="toggleTaskCompletion(this)">
+                                <label for="task-2" class="flex-1 font-medium cursor-pointer">Agendar reunião com Fornecedores</label>
+                                <i data-lucide="trash-2" class="w-4 h-4 text-gray-300 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition duration-150" onclick="removeTask(this)"></i>
+                            </li>
+                        </ul>
+
+                        <form id="add-task-form" class="mt-4 flex hidden">
+                            <input type="text" id="new-task-input" placeholder="Nova tarefa..."
+                                class="flex-1 p-3 border-2 border-gray-300 rounded-l-xl focus:ring-red-500 focus:border-red-500 outline-none transition duration-150" required>
+                            <button type="submit" class="bg-[var(--danger)] text-white p-3 rounded-r-xl hover:bg-red-600 font-semibold transition duration-150">Adicionar</button>
+                        </form>
+
+                        <button id="add-task-btn" class="mt-4 w-full bg-gray-200/50 text-gray-700 p-3 rounded-xl hover:bg-gray-300/50 font-medium transition duration-150 flex items-center justify-center border border-gray-300/50">
+                            <i data-lucide="plus" class="w-5 h-5 mr-2"></i> Adicionar Tarefa
+                        </button>
+                    </div>
+                    
+                    <!-- Card: Últimos Comentários do Instagram -->
+                    <div class="glass-card p-6">
+                        <div class="flex items-center mb-4 border-b pb-3 border-gray-200">
+                            <i data-lucide="instagram" class="w-5 h-5 mr-3 text-pink-500"></i>
+                            <h2 class="text-lg font-semibold text-gray-800">Últimos Comentários do Instagram</h2>
+                        </div>
+
+                        <div id="comentarios-lista" class="space-y-3 h-48 overflow-y-auto pr-3">
+                            <div class="text-sm border-b border-gray-100 pb-2">
+                                <span class="font-semibold text-pink-600">@carin.afram12:</span> “Melhor sushi da cidade! 🍣”
+                            </div>
+                            <div class="text-sm border-b border-gray-100 pb-2">
+                                <span class="font-semibold text-pink-600">@junior_rolls:</span> “Aquele hot é surreal 🔥”
+                            </div>
+                            <div class="text-sm border-b border-gray-100 pb-2">
+                                <span class="font-semibold text-pink-600">@ana_sushiart:</span> “Voltarei com certeza 😍”
+                            </div>
+                            <div class="text-sm border-b border-gray-100 pb-2">
+                                <span class="font-semibold text-pink-600">@feedbacks.do.cheff:</span> “Entrega super rápida! Recomendo.”
+                            </div>
+                            <div class="text-sm border-b border-gray-100 pb-2">
+                                <span class="font-semibold text-pink-600">@cliente_feliz:</span> “Nota 10 no atendimento e sabor.”
+                            </div>
+                            <div class="text-sm">
+                                <span class="font-semibold text-pink-600">@sushilovers_rj:</span> “Preciso pedir de novo hoje!”
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <!-- COLUNA 2 (1/3 da Largura no Desktop) -->
+                <div class="lg:col-span-1 flex flex-col space-y-6">
+
+                    <!-- Card: Boletos a Vencer / Atrasados (Alerta) -->
+                    <!-- Cor do Gradiente ajustada para tons mais claros -->
+                    <div class="glass-card alert-card p-6 bg-gradient-to-br from-[var(--warning-light)] to-[var(--warning-dark)] border-none shadow-xl">
+                        <div class="flex items-center mb-4">
+                            <i data-lucide="alert-triangle" class="w-6 h-6 mr-3 text-gray-900"></i>
+                            <h2 class="text-lg font-bold text-gray-900">⚠️ Vencimento Iminente!</h2>
+                        </div>
+
+                        <p class="text-gray-900 text-base mb-4">
+                            Você tem <strong class="font-extrabold">3 boletos pendentes</strong> que vencem nos próximos 3 dias.
+                        </p>
+                        <p class="text-sm text-gray-800">
+                            Confira a seção Financeiro para detalhes e realize o pagamento.
+                        </p>
+                        <button class="mt-4 w-full bg-white text-gray-800 p-3 rounded-lg hover:bg-gray-100 font-semibold transition duration-150 shadow-lg shadow-black/20">
+                            Ver Detalhes
+                        </button>
+                    </div>
+
+                    <!-- Card: Pedir Depois (Lista de Compras) -->
+                    <div id="shopping-card" class="glass-card p-6">
+                        <div class="flex items-center mb-4 border-b pb-3 border-gray-200">
+                            <i data-lucide="shopping-cart" class="w-5 h-5 mr-3 text-blue-500"></i>
+                            <h2 class="text-lg font-semibold text-gray-800">Pedir Depois (Lista de Compras)</h2>
+                        </div>
+
+                        <ul id="shopping-list" class="space-y-2 mb-4 text-gray-700">
+                            <li class="flex justify-between items-center font-medium transition duration-150 hover:bg-gray-100/50 p-2 -mx-2 rounded-lg">Comprar gengibre <i data-lucide="x" class="w-4 h-4 text-gray-400 hover:text-red-500 cursor-pointer remove-item" onclick="removeItem(this)"></i></li>
+                            <li class="flex justify-between items-center font-medium transition duration-150 hover:bg-gray-100/50 p-2 -mx-2 rounded-lg">Comprar embalagens <i data-lucide="x" class="w-4 h-4 text-gray-400 hover:text-red-500 cursor-pointer remove-item" onclick="removeItem(this)"></i></li>
+                        </ul>
+
+                        <form id="add-item-form" class="mt-4 flex hidden">
+                            <input type="text" id="new-item-input" placeholder="Novo item..."
+                                class="flex-1 p-3 border-2 border-gray-300 rounded-l-xl focus:ring-blue-500 focus:border-blue-500 outline-none transition duration-150" required>
+                            <button type="submit" class="bg-blue-500 text-white p-3 rounded-r-xl hover:bg-blue-600 font-semibold transition duration-150">Adicionar</button>
+                        </form>
+
+                        <button id="add-item-btn" class="mt-4 w-full bg-gray-200/50 text-gray-700 p-3 rounded-xl hover:bg-gray-300/50 font-medium transition duration-150 flex items-center justify-center border border-gray-300/50">
+                            <i data-lucide="plus" class="w-5 h-5 mr-2"></i> Adicionar item
+                        </button>
+                    </div>
+
+                    <!-- CARD: Folga do Dia (ÍCONE E TEXTO ATUALIZADOS) -->
+                    <div id="day-off-card" class="glass-card p-6">
+                        <div class="flex items-center mb-4 border-b pb-3 border-gray-200">
+                            <!-- Ícone 'coffee' (café) em roxo (var(--accent)) -->
+                            <i data-lucide="coffee" class="w-5 h-5 mr-3 text-[var(--accent)]"></i>
+                            <h2 class="text-lg font-semibold text-gray-800">Folga do dia</h2>
+                        </div>
+
+                        <!-- CLASSE text-base aplicada para aumentar sutilmente o texto de sm para base -->
+                        <div id="day-off-list" class="space-y-2 mb-4 text-gray-700 text-base">
+                            <p class="font-medium">Sushi: <strong class="text-gray-900">João</strong></p>
+                            <p class="font-medium">Cozinha: <strong class="text-gray-900">Daiane</strong></p>
+                            <p class="font-medium">Caixa: <strong class="text-gray-900">Francine</strong></p>
+                        </div>
+                        
+                        <!-- Botão alterado para "Editar" -->
+                        <button onclick="editDayOffNames()" class="mt-4 w-full bg-gray-200/50 text-gray-700 p-3 rounded-xl hover:bg-gray-300/50 font-medium transition duration-150 flex items-center justify-center border border-gray-300/50">
+                            <i data-lucide="edit-3" class="w-5 h-5 mr-2"></i> Editar
+                        </button>
+                    </div>
+                    <!-- FIM NOVO CARD -->
+
+                    <!-- Card: Calendário -->
+                    <div class="glass-card p-6">
+                        <div class="flex items-center justify-between mb-4 border-b pb-3 border-gray-200">
+                            <div class="flex items-center">
+                                <i data-lucide="calendar" class="w-5 h-5 mr-3 text-[var(--accent)]"></i>
+                                <h2 class="text-lg font-semibold text-gray-800">Calendário</h2>
+                            </div>
+                            <div id="month-year" class="font-bold text-base text-[var(--accent)]"></div>
+                        </div>
+
+                        <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-center text-sm">
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Dom</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Seg</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Ter</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Qua</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Qui</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Sex</div>
+                            <div class="font-bold text-[var(--muted)] text-xs uppercase pt-1">Sáb</div>
+                            <!-- Dias serão injetados aqui -->
+                        </div>
+                        
+                        <!-- Controles de Navegação (adicionados via JS) -->
+                    </div>
+
+                </div>
+
+            </div> <!-- FIM DO #content-grid -->
+
+        </main>
+
+    </div> <!-- FIM DO .glass-panel -->
+
+    <!-- Modal para Anotações Rápidas -->
+    <div id="note-modal" class="fixed inset-0 hidden items-center justify-center modal-overlay transition-opacity duration-300">
+        <div class="modal-content w-full max-w-md p-6 rounded-3xl shadow-2xl relative">
+            <h3 id="modal-title" class="text-xl font-bold text-gray-900 mb-4 flex items-center">
+                <i data-lucide="pencil" class="w-5 h-5 mr-2 text-[var(--accent)]"></i> Anotação Rápida
+            </h3>
+            
+            <p class="text-sm text-gray-600 mb-3">Adicione uma nota temporária para <strong id="modal-page-name" class="text-[var(--accent)]">Home</strong>.</p>
+            
+            <textarea id="note-textarea" rows="4" placeholder="Escreva sua anotação aqui..."
+                class="w-full p-3 glass-card rounded-xl border-none focus:ring-2 focus:ring-[var(--accent)] outline-none resize-none text-gray-800"></textarea>
+
+            <div class="mt-4 flex justify-end space-x-3">
+                <button onclick="closeNoteModal()" class="px-4 py-2 text-gray-600 bg-gray-200/50 rounded-lg hover:bg-gray-300 transition font-medium">Cancelar</button>
+                <button onclick="saveNote()" class="px-4 py-2 text-white bg-[var(--accent)] rounded-lg hover:bg-indigo-600 transition font-medium shadow-md shadow-[var(--accent)]/30">Salvar Nota</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input de arquivo escondido para o upload de imagem -->
+    <input type="file" id="image-upload-input" accept="image/*" class="hidden">
+
+    <!-- Tooltip do Calendário (Hidden por padrão) -->
+    <div id="calendar-tooltip"></div>
+
+    <script>
+        // Inicializa os ícones do Lucide
+        lucide.createIcons();
+
+        /* ====================
+            LÓGICA DO CABEÇALHO E PERFIL
+            ==================== */
+        const profilePicHeader = document.getElementById('profile-pic');
+        const profilePicCard = document.getElementById('admin-card-pic');
+        const profileMenu = document.getElementById('profile-menu');
+        const imageUploadInput = document.getElementById('image-upload-input');
+        const uploadImageLink = document.getElementById('upload-image-link');
+        
+        const STORAGE_KEY = 'userProfileImageBase64';
+
+        window.loadProfileImage = function() {
+            const storedImage = localStorage.getItem(STORAGE_KEY);
+            if (storedImage) {
+                profilePicHeader.src = storedImage;
+                profilePicCard.src = storedImage;
+            }
+        }
+
+        function updateProfileImages(base64Data) {
+            if (base64Data) {
+                profilePicHeader.src = base64Data;
+                profilePicCard.src = base64Data;
+                localStorage.setItem(STORAGE_KEY, base64Data);
+            }
+        }
+
+        window.toggleProfileMenu = function() {
+            profileMenu.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!profileMenu.classList.contains('hidden') && !profileMenu.contains(e.target) && e.target !== profilePicHeader) {
+                profileMenu.classList.add('hidden');
+            }
+        });
+
+        uploadImageLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            profileMenu.classList.add('hidden'); 
+            imageUploadInput.click();
+        });
+
+        imageUploadInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    updateProfileImages(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+            e.target.value = null;
+        });
+
+        /* ==================================
+            LÓGICA DO CARD: TAREFAS PENDENTES
+            ================================== */
+        const addTaskBtn = document.getElementById('add-task-btn');
+        const addTaskForm = document.getElementById('add-task-form');
+        const newTaskInput = document.getElementById('new-task-input');
+        const tasksListUl = document.getElementById('tasks-list');
+        let taskCounter = 4;
+
+        addTaskBtn.addEventListener('click', () => {
+            addTaskForm.classList.remove('hidden');
+            addTaskBtn.classList.add('hidden');
+            newTaskInput.focus();
+        });
+
+        addTaskForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const taskText = newTaskInput.value.trim();
+
+            if (taskText) {
+                const taskId = `task-${taskCounter++}`;
+                const li = document.createElement('li');
+                li.className = 'flex items-center group transition duration-150 p-2 -mx-2 rounded-lg hover:bg-red-50/20';
+                
+                li.innerHTML = `
+                    <input type="checkbox" id="${taskId}" class="w-5 h-5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 mr-3 cursor-pointer" onchange="toggleTaskCompletion(this)">
+                    <label for="${taskId}" class="flex-1 font-medium cursor-pointer">${taskText}</label>
+                    <i data-lucide="trash-2" class="w-4 h-4 text-gray-300 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition duration-150" onclick="removeTask(this)"></i>
+                `;
+                
+                tasksListUl.appendChild(li);
+                lucide.createIcons();
+
+                newTaskInput.value = '';
+                addTaskForm.classList.add('hidden');
+                addTaskBtn.classList.remove('hidden');
+            }
+        });
+
+        window.toggleTaskCompletion = function(checkbox) {
+            const label = checkbox.parentNode.querySelector('label');
+            if (checkbox.checked) {
+                label.classList.add('task-completed');
+            } else {
+                label.classList.remove('task-completed');
+            }
+        }
+
+        window.removeTask = function(element) {
+            const li = element.closest('li');
+            if (li) {
+                li.remove();
+            }
+        }
+
+        /* ==================================
+            LÓGICA DO CARD: LISTA DE COMPRAS
+            ================================== */
+        const addItemBtn = document.getElementById('add-item-btn');
+        const addItemForm = document.getElementById('add-item-form');
+        const newItemInput = document.getElementById('new-item-input');
+        const shoppingListUl = document.getElementById('shopping-list');
+
+        addItemBtn.addEventListener('click', () => {
+            addItemForm.classList.remove('hidden');
+            addItemBtn.classList.add('hidden');
+            newItemInput.focus();
+        });
+
+        addItemForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newItemText = newItemInput.value.trim();
+
+            if (newItemText) {
+                const li = document.createElement('li');
+                li.className = 'flex justify-between items-center font-medium transition duration-150 hover:bg-gray-100/50 p-2 -mx-2 rounded-lg';
+                li.innerHTML = `${newItemText} <i data-lucide="x" class="w-4 h-4 text-gray-400 hover:text-red-500 cursor-pointer remove-item" onclick="removeItem(this)"></i>`;
+                shoppingListUl.appendChild(li);
+
+                lucide.createIcons();
+
+                newItemInput.value = '';
+                addItemForm.classList.add('hidden');
+                addItemBtn.classList.remove('hidden');
+            }
+        });
+
+        window.removeItem = function(element) {
+            const li = element.closest('li');
+            if (li) {
+                li.remove();
+            }
+        }
+        
+        /* ==================================
+            LÓGICA DO CARD: FOLGA DO DIA
+            ================================== */
+        window.editDayOffNames = function() {
+            // Placeholder para a funcionalidade de edição.
+            // O botão foi alterado para "Editar"
+            alert("A funcionalidade de edição seria implementada aqui (talvez um modal de edição).\n\nNomes Atuais: João, Daiane, Francine.");
+        }
+
+
+        /* ==================================
+            LÓGICA DO CARD: CALENDÁRIO & TOOLTIP
+            ================================== */
+        const calendarGrid = document.getElementById('calendar-grid');
+        const monthYearDisplay = document.getElementById('month-year');
+        const calendarTooltip = document.getElementById('calendar-tooltip'); 
+
+        let dateCalendar = new Date();
+        // Usando 2025 para manter o contexto das anotações simuladas
+        dateCalendar.setFullYear(2025); 
+        dateCalendar.setMonth(10); // Mês de Novembro
+
+        let currentYear = dateCalendar.getFullYear();
+        let currentMonth = dateCalendar.getMonth();
+
+        const months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+        function getNotes() {
+            // Retorna as notas (simulação, não persistente sem Firebase)
+            // Chaves no formato YYYY-M-D. Mês é baseado em 1.
+            return {
+                '2025-11-15': 'Revisar estoque de salmão (urgente)',
+                '2025-11-20': 'Reunião semanal com a Equipe de Cozinha',
+                '2025-11-25': 'Treinamento de atendimento para novos caixas',
+            };
+        }
+        
+        // Função para abrir o Tooltip
+        function openNoteTooltip(event, noteText) {
+            calendarTooltip.textContent = noteText;
+            // Posiciona o tooltip 15px abaixo e à direita do cursor
+            calendarTooltip.style.left = `${event.clientX + 15}px`; 
+            calendarTooltip.style.top = `${event.clientY + 15}px`;
+            
+            // Remove as classes de ocultação e adiciona as de exibição
+            calendarTooltip.classList.remove('opacity-0', 'invisible');
+            calendarTooltip.classList.add('opacity-100', 'visible');
+        }
+
+        // Função para fechar o Tooltip
+        function closeNoteTooltip() {
+            // Adiciona as classes de ocultação
+            calendarTooltip.classList.remove('opacity-100', 'visible');
+            calendarTooltip.classList.add('opacity-0', 'invisible');
+        }
+
+
+        window.renderCalendar = function() {
+            const notes = getNotes();
+            
+            // Fecha o tooltip caso o calendário seja renderizado novamente (mudança de mês)
+            closeNoteTooltip(); 
+
+            // Remove os dias anteriores, mantendo os nomes dos dias da semana (os 7 primeiros)
+            while (calendarGrid.children.length > 7) {
+                calendarGrid.removeChild(calendarGrid.lastChild);
+            }
+
+            monthYearDisplay.textContent = `${months[currentMonth]} ${currentYear}`;
+
+            const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay(); // 0 (Dom) a 6 (Sáb)
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            for (let i = 0; i < firstDayOfMonth; i++) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.classList.add('min-h-[36px]');
+                calendarGrid.appendChild(emptyDiv);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayDiv = document.createElement('div');
+                const dateKey = `${currentYear}-${currentMonth + 1}-${day}`; // Chave: YYYY-M-D
+                
+                dayDiv.classList.add('p-1', 'rounded-full', 'w-9', 'h-9', 'mx-auto', 'cursor-pointer', 'relative', 'hover:bg-gray-100/50', 'transition', 'flex', 'items-center', 'justify-center');
+                dayDiv.textContent = day;
+                
+                if (notes[dateKey]) {
+                    dayDiv.classList.add('has-note'); 
+                    
+                    // Adiciona o ponto de anotação
+                    dayDiv.innerHTML += `<div class="note-dot"></div>`;
+                    
+                    // Adiciona os listeners para o tooltip customizado
+                    dayDiv.addEventListener('mouseenter', (e) => openNoteTooltip(e, notes[dateKey]));
+                    dayDiv.addEventListener('mouseleave', closeNoteTooltip);
+                } else {
+                    // Adiciona um listener de clique simples para datas sem nota
+                    dayDiv.addEventListener('click', () => {
+                        // Exibe um modal mais amigável do que o alert padrão
+                        // Pode ser expandido para abrir um modal de 'Adicionar Anotação'
+                        alert(`Clique na data ${day}/${currentMonth + 1} - Sem anotação.`);
+                    });
+                }
+
+
+                if (day === dateCalendar.getDate() && currentMonth === dateCalendar.getMonth() && currentYear === dateCalendar.getFullYear()) {
+                    dayDiv.classList.add('bg-[var(--accent)]', 'text-white', 'font-bold', 'shadow-md', 'shadow-[var(--accent)]/30');
+                    dayDiv.classList.remove('hover:bg-gray-100/50');
+                }
+                
+                calendarGrid.appendChild(dayDiv);
+            }
+            lucide.createIcons();
+            // Garante que os controles sejam criados apenas uma vez
+            if (!document.getElementById('calendar-controls')) {
+                createCalendarControls();
+            }
+        }
+
+        function createCalendarControls() {
+            const controlsDiv = document.createElement('div');
+            controlsDiv.id = 'calendar-controls';
+            controlsDiv.className = 'flex justify-between mt-4 border-t border-gray-200 pt-4';
+            
+            const prevButton = document.createElement('button');
+            prevButton.className = 'px-3 py-1 bg-gray-200/50 text-gray-700 rounded-lg hover:bg-gray-300/50 transition';
+            prevButton.innerHTML = `<i data-lucide="chevron-left" class="w-4 h-4"></i>`;
+            prevButton.addEventListener('click', () => {
+                currentMonth--;
+                if (currentMonth < 0) {
+                    currentMonth = 11;
+                    currentYear--;
+                }
+                renderCalendar();
+            });
+
+            const nextButton = document.createElement('button');
+            nextButton.className = 'px-3 py-1 bg-gray-200/50 text-gray-700 rounded-lg hover:bg-gray-300/50 transition';
+            nextButton.innerHTML = `<i data-lucide="chevron-right" class="w-4 h-4"></i>`;
+            nextButton.addEventListener('click', () => {
+                currentMonth++;
+                if (currentMonth > 11) {
+                    currentMonth = 0;
+                    currentYear++;
+                }
+                renderCalendar();
+            });
+            
+            controlsDiv.appendChild(prevButton);
+            controlsDiv.appendChild(nextButton);
+            
+            document.querySelector('.glass-card:has(#calendar-grid)').appendChild(controlsDiv);
+            lucide.createIcons();
+        }
+
+        /* ==================================
+            LÓGICA DO MODAL DE ANOTAÇÕES
+            ================================== */
+        const noteModal = document.getElementById('note-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalPageName = document.getElementById('modal-page-name');
+        const noteTextarea = document.getElementById('note-textarea');
+        let activePage = ''; 
+
+        function openNoteModal(pageName) {
+            activePage = pageName;
+            modalPageName.textContent = pageName;
+            modalTitle.textContent = `Anotação Rápida para ${pageName}`;
+            noteTextarea.value = ''; // Limpa o campo ao abrir
+            
+            noteModal.classList.remove('hidden');
+            noteModal.classList.add('flex');
+            noteTextarea.focus();
+        }
+
+        window.closeNoteModal = function() {
+            noteModal.classList.add('hidden');
+            noteModal.classList.remove('flex');
+        }
+
+        window.saveNote = function() {
+            const noteContent = noteTextarea.value.trim();
+            if (noteContent) {
+                console.log(`[Nova Anotação] Página: ${activePage} | Conteúdo: "${noteContent}"`);
+                
+                alert(`Nota salva (temporariamente) para ${activePage}:\n\n"${noteContent}"\n\n(Esta nota não será salva permanentemente sem um banco de dados).`);
+            } else {
+                alert("A anotação está vazia. Cancelando.");
+            }
+            closeNoteModal();
+        }
+
+        // Adiciona o listener para abrir o modal ao clicar em qualquer link de menu
+        document.querySelectorAll('#sidebar-nav .menu-link, .mt-8 .menu-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                // Previne o comportamento padrão (navegação)
+                e.preventDefault(); 
+
+                // Remove a classe ativa do item anterior
+                document.querySelector('.menu-link-active')?.classList.remove('menu-link-active');
+
+                // Adiciona a classe ativa ao item clicado
+                link.classList.add('menu-link-active');
+                
+                // Pega o nome da página/item
+                const pageName = link.getAttribute('data-menu-page') || link.querySelector('span').textContent;
+                
+                // Abre o modal de anotações
+                openNoteModal(pageName);
+            });
+        });
+        
+        // Mantém a função de inicialização do calendário no onload
+        window.onload = function() {
+            loadProfileImage();
+            renderCalendar();
+            // Garante que o item 'Home' comece ativo e não abra o modal no carregamento
+            document.querySelector('[data-menu-page="Home"]').classList.add('menu-link-active');
+        };
+    </script>
+</body>
+</html>
